@@ -1,8 +1,7 @@
-import Employee from '../models/Employee.js';
+import mongoose from 'mongoose';
 import Attendance from '../models/Attendance.js';
-import Interview from '../models/Interview.js';
-import Application from '../models/Application.js';
-import util from "util";
+import LeaveRequest from '../models/LeaveRequest.js';
+import Event from '../models/Event.js';
 
 export const getDashboardCounts = async (req, res) => {
   try {
@@ -157,7 +156,7 @@ export const getDashboardCounts = async (req, res) => {
       }
     ]);
 
-    console.log(result);
+    // console.log(result);
 
     res.status(200).json({
       success: true,
@@ -167,3 +166,86 @@ export const getDashboardCounts = async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 };
+
+export const getPendingLeaveRequests = async (req, res) => {
+  try {
+    const leaveRequests = await LeaveRequest
+      .find({ status: 'Pending' })
+      .select(
+        '_id employeeId employeeName leaveType startDate endDate reason status createdAt'
+      )
+      .sort({ createdAt: -1 })
+      .lean(); 
+
+    res.status(200).json({
+      success: true,
+      count: leaveRequests.length,
+      data: leaveRequests
+    });
+  } catch (error) {
+    console.error('Error fetching pending leave requests:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+};
+
+
+export const rejectOrAcceptLeaveRequest = async (req, res) => {
+  try {
+    const { status } = req.body;
+    const { id } = req.params;
+
+    if (status !== "Approved" && status !== "Rejected") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status"
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid leave request ID"
+      });
+    }
+
+    const leaveRequest = await LeaveRequest.findById(id);
+
+    if (!leaveRequest) {
+      return res.status(404).json({
+        success: false,
+        message: "Leave request not found"
+      });
+    }
+
+    if (leaveRequest.status !== "Pending") {
+      return res.status(400).json({
+        success: false,
+        message: `Leave request already ${leaveRequest.status}`
+      });
+    }
+
+    leaveRequest.status = status;
+    await leaveRequest.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Leave request ${status} successfully`
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: error.message
+    });
+  }
+};
+
+
+
+
+
+
