@@ -1,7 +1,8 @@
 import mongoose from 'mongoose';
-import Attendance from '../models/Attendance.js';
-import LeaveRequest from '../models/LeaveRequest.js';
-import Event from '../models/Event.js';
+import Attendance from '../models/attendanceModel.js';
+import LeaveRequest from '../models/leaveRequestModel.js';
+import Event from '../models/eventModel.js';
+import { sendPushNotification } from '../utils/sendNotification.js';
 
 export const getDashboardCounts = async (req, res) => {
   try {
@@ -229,6 +230,17 @@ export const rejectOrAcceptLeaveRequest = async (req, res) => {
 
     leaveRequest.status = status;
     await leaveRequest.save();
+
+    await sendPushNotification({
+      token: employee?.fcmToken,
+      title: "Leave Request Update",
+      body: `Your leave request has been ${status}`,
+      data: {
+        type: "LEAVE_STATUS",
+        leaveId: leaveRequest._id.toString(),
+        status,
+      },
+    });
 
     return res.status(200).json({
       success: true,
